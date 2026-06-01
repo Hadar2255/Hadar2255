@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="he">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SummAI – עוזר הפגישות החכם</title>
+
+  <!-- Tailwind Play CDN (includes all utilities, no build needed) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Heebo – best Google Font for Hebrew -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- React 18 + ReactDOM UMD (exposes window.React / window.ReactDOM) -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+
+  <!-- Babel Standalone – transforms JSX in the browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    * { font-family: 'Heebo', sans-serif; box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #0f172a; min-height: 100vh; }
+
+    /* hide scrollbars inside phone */
+    .phone-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+    .phone-scroll::-webkit-scrollbar { display: none; }
+
+    /* waveform bar animation */
+    @keyframes waveBar {
+      0%,100% { transform: scaleY(0.4); opacity: 0.7; }
+      50%      { transform: scaleY(1.6); opacity: 1;   }
+    }
+    .wave-bar { animation: waveBar 0.6s ease-in-out infinite; transform-origin: bottom; }
+
+    /* smooth toast fade */
+    @keyframes toastIn {
+      from { opacity:0; transform: translateY(8px); }
+      to   { opacity:1; transform: translateY(0);   }
+    }
+    .toast-in { animation: toastIn 0.25s ease-out forwards; }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    /* ───────────────────────────────────────────────────
+       React hooks (from the global loaded via UMD)
+    ─────────────────────────────────────────────────── */
+    const { useState, useEffect, useRef } = React;
+
+    /* ───────────────────────────────────────────────────
+       INLINE SVG ICON COMPONENTS  (Lucide-style paths)
+    ─────────────────────────────────────────────────── */
+    const Ico = ({ ch, size=18, cls='', st={} }) => (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2" strokeLinecap="round"
+        strokeLinejoin="round" className={cls} style={st}>
+        {ch}
+      </svg>
+    );
+
+    const Mic = (p) => <Ico {...p} ch={<>
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+      <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+      <line x1="12" y1="19" x2="12" y2="22"/>
+      <line x1="8"  y1="22" x2="16" y2="22"/>
+    </>} />;
+
+    const MicOff = (p) => <Ico {...p} ch={<>
+      <line x1="2" y1="2" x2="22" y2="22"/>
+      <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/>
+      <path d="M5 10v2a7 7 0 0 0 12 5"/>
+      <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/>
+      <path d="M9 9v3a3 3 0 0 0 5.12 2.12"/>
+      <line x1="12" y1="19" x2="12" y2="22"/>
+      <line x1="8"  y1="22" x2="16" y2="22"/>
+    </>} />;
+
+    const Upload = (p) => <Ico {...p} ch={<>
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+      <polyline points="17 8 12 3 7 8"/>
+      <line x1="12" y1="3" x2="12" y2="15"/>
+    </>} />;
+
+    const Calendar = (p) => <Ico {...p} ch={<>
+      <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+      <line x1="16" y1="2" x2="16" y2="6"/>
+      <line x1="8"  y1="2" x2="8"  y2="6"/>
+      <line x1="3"  y1="10" x2="21" y2="10"/>
+    </>} />;
+
+    const Trash2 = (p) => <Ico {...p} ch={<>
+      <polyline points="3 6 5 6 21 6"/>
+      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+      <line x1="10" y1="11" x2="10" y2="17"/>
+      <line x1="14" y1="11" x2="14" y2="17"/>
+    </>} />;
+
+    const Plus = (p) => <Ico {...p} ch={<>
+      <line x1="12" y1="5" x2="12" y2="19"/>
+      <line x1="5"  y1="12" x2="19" y2="12"/>
+    </>} />;
+
+    const Shield = (p) => <Ico {...p} ch={<>
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+    </>} />;
+
+    const Check = (p) => <Ico {...p} ch={<>
+      <polyline points="20 6 9 17 4 12"/>
+    </>} />;
+
+    const Clock = (p) => <Ico {...p} ch={<>
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </>} />;
+
+    const FileText = (p) => <Ico {...p} ch={<>
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+      <polyline points="14 2 14 8 20 8"/>
+      <line x1="16" y1="13" x2="8" y2="13"/>
+      <line x1="16" y1="17" x2="8" y2="17"/>
+    </>} />;
+
+    const Home = (p) => <Ico {...p} ch={<>
+      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+      <polyline points="9 22 9 12 15 12 15 22"/>
+    </>} />;
+
+    const SettingsIco = (p) => <Ico {...p} ch={<>
+      <circle cx="12" cy="12" r="3"/>
+      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+    </>} />;
+
+    const ChevronLeft = (p) => <Ico {...p} ch={<>
+      <polyline points="15 18 9 12 15 6"/>
+    </>} />;
+
+    const Bell = (p) => <Ico {...p} ch={<>
+      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+      <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+    </>} />;
+
+    const Save = (p) => <Ico {...p} ch={<>
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+      <polyline points="17 21 17 13 7 13 7 21"/>
+      <polyline points="7 3 7 8 15 8"/>
+    </>} />;
+
+    const CheckSquare = (p) => <Ico {...p} ch={<>
+      <polyline points="9 11 12 14 22 4"/>
+      <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+    </>} />;
+
+    const Square = (p) => <Ico {...p} ch={<>
+      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+    </>} />;
+
+    const Wifi = (p) => <Ico {...p} ch={<>
+      <path d="M5 12.55a11 11 0 0 1 14.08 0"/>
+      <path d="M1.42 9a16 16 0 0 1 21.16 0"/>
+      <path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>
+      <line x1="12" y1="20" x2="12.01" y2="20"/>
+    </>} />;
+
+    const Signal = (p) => <Ico {...p} ch={<>
+      <line x1="2"  y1="20" x2="2"  y2="14"/>
+      <line x1="8"  y1="20" x2="8"  y2="8"/>
+      <line x1="14" y1="20" x2="14" y2="10"/>
+      <line x1="20" y1="20" x2="20" y2="4"/>
+    </>} />;
+
+    const User = (p) => <Ico {...p} ch={<>
+      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+      <circle cx="12" cy="7" r="4"/>
+    </>} />;
+
+    /* ───────────────────────────────────────────────────
+       DESIGN TOKENS
+    ─────────────────────────────────────────────────── */
+    const PRIMARY = '#0F2042';
+    const ACCENT  = '#059669';
+
+    /* ───────────────────────────────────────────────────
+       SEED DATA
+    ─────────────────────────────────────────────────── */
+    const SEED_MEETINGS = [
+      { id:1, title:'ישיבת הנהלה – תקציב רבעון ב׳', date:'28 במאי 2026',  dur:'1:24' },
+      { id:2, title:'סיכום חציון פרויקט X',           date:'25 במאי 2026',  dur:'0:47' },
+      { id:3, title:'פגישת לקוח – הצגת מוצר',        date:'20 במאי 2026',  dur:'0:58' },
+      { id:4, title:'סנכרון צוות פיתוח שבועי',       date:'15 במאי 2026',  dur:'0:32' },
+    ];
+
+    const SEED_SUMMARY =
+      'הפגישה עסקה בסקירה מקיפה של תקציב הרבעון השני ובניתוח ביצועי המכירות. ' +
+      'הוחלט להגדיל את תקציב מחלקת המכירות ב-15% לאור ביצועים חיוביים מעל היעד. ' +
+      'כמו כן, נדונה האפשרות להרחיב את הפעילות לשוק האירופי תוך התמקדות בגרמניה ' +
+      'וצרפת כשווקי יעד עיקריים.';
+
+    const SEED_TASKS = [
+      { id:1, done:false, task:'הכנת הצעת תקציב מעודכנת למחלקת מכירות', who:'יוסי כהן', dl:'05/06/2026' },
+      { id:2, done:false, task:'יצירת קשר ראשוני עם שותפים אירופאים',   who:'מיכל לוי',  dl:'10/06/2026' },
+      { id:3, done:true,  task:'הכנת מצגת אסטרטגיית Q3',                who:'רן ברוש',   dl:'01/06/2026' },
+    ];
+
+    const SEED_EVENT = {
+      title:    'פגישת פולו-אפ – אסטרטגיית מכירות',
+      date:     'יום שלישי, 10 ביוני 2026',
+      time:     '14:00',
+      attendees:'יוסי כהן, מיכל לוי, רן ברוש',
+    };
+
+    const fmtTime = s =>
+      `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+
+    /* ═══════════════════════════════════════════════════
+       ROOT COMPONENT
+    ═══════════════════════════════════════════════════ */
+    function AIMeetingAssistant() {
+      /* ── navigation ── */
+      const [tab, setTab]           = useState(0);
+
+      /* ── dashboard ── */
+      const [recording, setRec]     = useState(false);
+      const [recSec,    setRecSec]  = useState(0);
+      const [meetings]              = useState(SEED_MEETINGS);
+
+      /* ── meeting analysis ── */
+      const [activeMtg, setActiveMtg] = useState(SEED_MEETINGS[0]);
+      const [summary,   setSummary]   = useState(SEED_SUMMARY);
+      const [tasks,     setTasks]     = useState(SEED_TASKS);
+      const [event,     setEvent]     = useState(SEED_EVENT);
+      const [nextId,    setNextId]    = useState(10);
+
+      /* ── settings ── */
+      const [gConn,   setGConn]   = useState(false);
+      const [notifs,  setNotifs]  = useState([true, true, false]);
+
+      /* ── toast ── */
+      const [toast,   setToast]   = useState('');
+      const toastRef              = useRef(null);
+
+      /* ── recording timer ── */
+      useEffect(() => {
+        if (!recording) { setRecSec(0); return; }
+        const id = setInterval(() => setRecSec(s => s + 1), 1000);
+        return () => clearInterval(id);
+      }, [recording]);
+
+      /* ── helpers ── */
+      const showToast  = msg => {
+        setToast(msg);
+        clearTimeout(toastRef.current);
+        toastRef.current = setTimeout(() => setToast(''), 3000);
+      };
+
+      const toggleTask = id => setTasks(ts => ts.map(t => t.id===id ? {...t,done:!t.done} : t));
+      const editTask   = (id,f,v) => setTasks(ts => ts.map(t => t.id===id ? {...t,[f]:v} : t));
+      const delTask    = id => setTasks(ts => ts.filter(t => t.id!==id));
+      const addTask    = () => {
+        setTasks(ts => [...ts, {id:nextId,done:false,task:'',who:'',dl:''}]);
+        setNextId(n => n+1);
+      };
+      const patchEvt   = (f,v) => setEvent(e => ({...e,[f]:v}));
+      const openMtg    = m => { setActiveMtg(m); setTab(1); };
+
+      /* ════════════════════════════════════════════════
+         SCREEN 0 – DASHBOARD  (מרכז הפגישות)
+      ════════════════════════════════════════════════ */
+      const Dashboard = (
+        <div className="flex flex-col h-full overflow-hidden" dir="rtl">
+
+          {/* ── header ── */}
+          <div className="flex-shrink-0 px-4 pt-3 pb-3" style={{background:PRIMARY}}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Bell size={17} cls="text-blue-300" />
+                <div className="w-8 h-8 rounded-full bg-blue-700 flex items-center justify-center">
+                  <User size={13} cls="text-white" />
+                </div>
+              </div>
+              <div className="text-right">
+                <p className="text-white text-xl font-black tracking-widest">SummAI</p>
+                <p className="text-blue-300 text-xs">עוזר הפגישות החכם שלך</p>
+              </div>
+            </div>
+          </div>
+
+          {/* ── scrollable body ── */}
+          <div className="flex-1 overflow-y-auto phone-scroll bg-gray-50 px-4 py-4 space-y-4">
+
+            {/* ── record card ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <p className="text-gray-400 text-xs uppercase tracking-widest font-semibold text-right mb-3">
+                הקלטה ועיבוד
+              </p>
+
+              {/* main record button */}
+              <button
+                onClick={() => setRec(r => !r)}
+                className="w-full py-4 rounded-xl flex items-center justify-center gap-3 font-bold text-sm transition-all duration-200"
+                style={recording
+                  ? {background:'#fff1f2',border:'2px solid #f87171',color:'#dc2626'}
+                  : {background:PRIMARY,color:'#fff',boxShadow:'0 4px 14px rgba(15,32,66,.4)'}}
+              >
+                {recording ? (
+                  <>
+                    <MicOff size={17} />
+                    <span>עצור הקלטה&nbsp;•&nbsp;{fmtTime(recSec)}</span>
+                    {/* live waveform */}
+                    <div className="flex items-end gap-px" style={{height:20,direction:'ltr'}}>
+                      {[3,6,9,5,8,4,7,6,9,5,7,4].map((h,i) => (
+                        <div key={i} className="wave-bar rounded-full"
+                          style={{width:3,height:h*2,background:'#f87171',
+                            animationDelay:i*0.06+'s',
+                            animationDuration:(0.38+(i%4)*0.07)+'s'}} />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Mic size={17} />
+                    <span>התחל הקלטת פגישה</span>
+                  </>
+                )}
+              </button>
+
+              {/* pulsing recording indicator */}
+              {recording && (
+                <div className="flex justify-center mt-3">
+                  <div className="relative flex items-center justify-center" style={{width:44,height:44}}>
+                    <div className="absolute inset-0 rounded-full bg-red-400 animate-ping" style={{opacity:0.2}} />
+                    <div className="absolute rounded-full bg-red-400 animate-pulse" style={{inset:4,opacity:0.35}} />
+                    <div className="rounded-full bg-red-500 flex items-center justify-center shadow-lg"
+                      style={{width:28,height:28}}>
+                      <Mic size={13} cls="text-white" />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* upload button */}
+              <button className="mt-3 w-full py-2.5 rounded-xl flex items-center justify-center gap-2 text-gray-500 text-sm font-medium border border-gray-200 bg-white hover:bg-gray-50 transition-colors">
+                <Upload size={15} />
+                <span>העלה קובץ שמע</span>
+              </button>
+            </div>
+
+            {/* ── recent meetings ── */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <ChevronLeft size={15} cls="text-blue-400" />
+                <span className="text-gray-700 font-bold text-sm">פגישות אחרונות</span>
+              </div>
+              <div className="space-y-2">
+                {meetings.map(m => (
+                  <button key={m.id} onClick={() => openMtg(m)}
+                    className="w-full bg-white rounded-xl border border-gray-100 p-3 text-right hover:shadow-md active:scale-99 transition-all">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full border"
+                          style={{background:'#ecfdf5',color:ACCENT,borderColor:'#a7f3d0'}}>מעובד</span>
+                        <ChevronLeft size={12} cls="text-gray-300" />
+                      </div>
+                      <span className="text-gray-800 font-semibold" style={{fontSize:13}}>{m.title}</span>
+                    </div>
+                    <div className="flex items-center justify-end gap-3 mt-1.5">
+                      <span className="flex items-center gap-1 text-gray-400" style={{fontSize:11}}>
+                        <Clock size={10} />&nbsp;{m.dur}
+                      </span>
+                      <span className="flex items-center gap-1 text-gray-400" style={{fontSize:11}}>
+                        <Calendar size={10} />&nbsp;{m.date}
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* ── stats row ── */}
+            <div className="grid grid-cols-3 gap-2">
+              {[['24','פגישות\nהחודש'],['8.2h','זמן\nנחסך'],['97%','דיוק AI']].map(([v,l],i) => (
+                <div key={i} className="bg-white rounded-xl border border-gray-100 p-2.5 text-center shadow-sm">
+                  <p className="font-black text-base" style={{color:PRIMARY}}>{v}</p>
+                  <p className="text-gray-400 leading-tight whitespace-pre-line" style={{fontSize:10,marginTop:2}}>{l}</p>
+                </div>
+              ))}
+            </div>
+
+          </div>{/* end scrollable */}
+        </div>
+      );
+
+      /* ════════════════════════════════════════════════
+         SCREEN 1 – MEETING ANALYSIS  (ניתוח פגישה)
+      ════════════════════════════════════════════════ */
+      const Analysis = (
+        <div className="flex flex-col h-full overflow-hidden" dir="rtl">
+
+          {/* header */}
+          <div className="flex-shrink-0 px-4 pt-3 pb-3" style={{background:PRIMARY}}>
+            <p className="text-white font-bold text-right leading-snug" style={{fontSize:15}}>
+              {activeMtg ? activeMtg.title : 'ניתוח פגישה'}
+            </p>
+            <p className="text-blue-300 text-xs mt-0.5 text-right">
+              {activeMtg ? `${activeMtg.date} • ${activeMtg.dur}` : ''}
+            </p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto phone-scroll bg-gray-50 px-4 py-4 space-y-4">
+
+            {/* ── Component A: Executive Summary ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <button
+                  onClick={() => showToast('הסיכום נשמר בהצלחה ✓')}
+                  className="flex items-center gap-1.5 text-xs font-bold text-white px-3 py-1.5 rounded-lg"
+                  style={{background:ACCENT}}>
+                  <Save size={12} />&nbsp;שמור סיכום
+                </button>
+                <div className="flex items-center gap-2">
+                  <FileText size={15} st={{color:PRIMARY}} />
+                  <span className="text-gray-700 font-bold text-sm">סיכום מנהלים</span>
+                </div>
+              </div>
+              <textarea
+                value={summary}
+                onChange={e => setSummary(e.target.value)}
+                rows={5} dir="rtl"
+                className="w-full text-gray-700 leading-relaxed bg-gray-50 border border-gray-200 rounded-xl p-3 resize-none focus:outline-none focus:ring-2 text-right"
+                style={{fontSize:13,focusRingColor:'#bfdbfe'}}
+              />
+            </div>
+
+            {/* ── Component B: Action Items ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <div className="flex items-center justify-end gap-2 mb-3">
+                <CheckSquare size={15} st={{color:PRIMARY}} />
+                <span className="text-gray-700 font-bold text-sm">משימות לביצוע</span>
+              </div>
+
+              <div className="space-y-2">
+                {tasks.map(t => (
+                  <div key={t.id}
+                    className="rounded-xl border p-3"
+                    style={t.done
+                      ? {background:'#f0fdf4',borderColor:'#bbf7d0'}
+                      : {background:'#f9fafb',borderColor:'#e5e7eb'}}>
+
+                    {/* row 1: checkbox · task text · delete */}
+                    <div className="flex items-start gap-2">
+                      <button onClick={() => delTask(t.id)} className="text-red-300 hover:text-red-500 mt-0.5 flex-shrink-0">
+                        <Trash2 size={13} />
+                      </button>
+                      <input
+                        type="text" dir="rtl"
+                        value={t.task}
+                        onChange={e => editTask(t.id,'task',e.target.value)}
+                        placeholder="תיאור המשימה..."
+                        className="flex-1 bg-transparent border-b pb-0.5 focus:outline-none text-right"
+                        style={t.done
+                          ? {fontSize:13,textDecoration:'line-through',color:'#9ca3af',borderColor:'#bbf7d0'}
+                          : {fontSize:13,color:'#374151',borderColor:'#d1d5db'}}
+                      />
+                      <button
+                        onClick={() => toggleTask(t.id)}
+                        className="flex-shrink-0 mt-0.5"
+                        style={{color: t.done ? ACCENT : '#d1d5db'}}>
+                        {t.done ? <CheckSquare size={17} /> : <Square size={17} />}
+                      </button>
+                    </div>
+
+                    {/* row 2: assignee + deadline */}
+                    <div className="flex gap-2 mt-2" style={{marginRight:20}}>
+                      <input
+                        type="text"
+                        value={t.dl}
+                        onChange={e => editTask(t.id,'dl',e.target.value)}
+                        placeholder="דד-ליין"
+                        className="flex-1 bg-white border border-gray-200 rounded-lg px-2 py-1 focus:outline-none text-center"
+                        style={{fontSize:11}}
+                      />
+                      <input
+                        type="text" dir="rtl"
+                        value={t.who}
+                        onChange={e => editTask(t.id,'who',e.target.value)}
+                        placeholder="מבצע"
+                        className="flex-1 bg-white border border-gray-200 rounded-lg px-2 py-1 focus:outline-none text-right"
+                        style={{fontSize:11}}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                onClick={addTask}
+                className="mt-3 w-full py-2.5 rounded-xl flex items-center justify-center gap-2 font-medium border-2 border-dashed border-gray-200 text-gray-400 hover:border-blue-300 hover:text-blue-400 transition-colors"
+                style={{fontSize:13}}>
+                <Plus size={14} />&nbsp;הוסף משימה חדשה
+              </button>
+            </div>
+
+            {/* ── Component C: Proposed Calendar Event ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-2">
+              <div className="flex items-center justify-end gap-2 mb-3">
+                <Calendar size={15} st={{color:PRIMARY}} />
+                <span className="text-gray-700 font-bold text-sm">פגישה מוצעת ללו"ז</span>
+              </div>
+
+              {/* editable event card */}
+              <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 space-y-2.5 mb-3">
+                <div>
+                  <label className="text-gray-400 block text-right mb-0.5" style={{fontSize:10}}>כותרת הפגישה</label>
+                  <input
+                    dir="rtl" type="text"
+                    value={event.title}
+                    onChange={e => patchEvt('title',e.target.value)}
+                    className="w-full font-bold bg-white border border-blue-200 rounded-lg px-3 py-1.5 focus:outline-none text-right"
+                    style={{fontSize:13}}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-gray-400 block text-right mb-0.5" style={{fontSize:10}}>שעה</label>
+                    <input
+                      type="text"
+                      value={event.time}
+                      onChange={e => patchEvt('time',e.target.value)}
+                      className="w-full bg-white border border-blue-200 rounded-lg px-2 py-1.5 focus:outline-none text-center"
+                      style={{fontSize:13}}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-gray-400 block text-right mb-0.5" style={{fontSize:10}}>תאריך</label>
+                    <input
+                      dir="rtl" type="text"
+                      value={event.date}
+                      onChange={e => patchEvt('date',e.target.value)}
+                      className="w-full bg-white border border-blue-200 rounded-lg px-2 py-1.5 focus:outline-none text-right"
+                      style={{fontSize:11}}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-gray-400 block text-right mb-0.5" style={{fontSize:10}}>משתתפים</label>
+                  <input
+                    dir="rtl" type="text"
+                    value={event.attendees}
+                    onChange={e => patchEvt('attendees',e.target.value)}
+                    className="w-full bg-white border border-blue-200 rounded-lg px-3 py-1.5 focus:outline-none text-right"
+                    style={{fontSize:13}}
+                  />
+                </div>
+              </div>
+
+              {/* confirm button */}
+              <button
+                onClick={() => showToast('הפגישה נקבעה בהצלחה ב-Google Calendar! 🗓️')}
+                className="w-full py-3 rounded-xl flex items-center justify-center gap-2 text-white font-bold text-sm transition-all"
+                style={{background:ACCENT,boxShadow:'0 4px 14px rgba(5,150,105,.4)'}}>
+                <Calendar size={16} />&nbsp;ערוך ואשר פגישה ביומן
+              </button>
+            </div>
+
+          </div>{/* end scrollable */}
+        </div>
+      );
+
+      /* ════════════════════════════════════════════════
+         SCREEN 2 – SETTINGS & SECURITY  (הגדרות ואבטחה)
+      ════════════════════════════════════════════════ */
+      const SettingsScreen = (
+        <div className="flex flex-col h-full overflow-hidden" dir="rtl">
+
+          {/* header */}
+          <div className="flex-shrink-0 px-4 pt-3 pb-3" style={{background:PRIMARY}}>
+            <p className="text-white text-lg font-bold text-right">הגדרות ואבטחה</p>
+            <p className="text-blue-300 text-xs mt-0.5 text-right">ניהול חיבורים ואבטחת נתונים</p>
+          </div>
+
+          <div className="flex-1 overflow-y-auto phone-scroll bg-gray-50 px-4 py-4 space-y-4">
+
+            {/* ── Integration section ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <p className="text-gray-700 font-bold text-sm text-right mb-3">חיבורים ואינטגרציות</p>
+
+              {/* Google Calendar & Gmail */}
+              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200 mb-2">
+                <button
+                  onClick={() => {
+                    setGConn(c => !c);
+                    showToast(gConn ? 'Google נותק בהצלחה' : '!Google חובר בהצלחה ✅');
+                  }}
+                  className="px-4 py-1.5 rounded-lg text-xs font-bold transition-all"
+                  style={gConn
+                    ? {background:'#fff1f2',color:'#dc2626',border:'1px solid #fca5a5'}
+                    : {background:ACCENT,color:'#fff'}}>
+                  {gConn ? 'נתק' : 'התחבר'}
+                </button>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-gray-700">Google Calendar &amp; Gmail</p>
+                    <p className="font-medium" style={{fontSize:11,color: gConn ? ACCENT : '#9ca3af'}}>
+                      {gConn ? '● מחובר ופעיל' : '○ לא מחובר'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-center bg-white border border-gray-200 rounded-xl text-xl"
+                    style={{width:40,height:40}}>🗓️</div>
+                </div>
+              </div>
+
+              {/* Slack */}
+              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200 mb-2">
+                <span className="text-xs font-bold px-3 py-1 rounded-full border"
+                  style={{background:'#faf5ff',color:'#7c3aed',borderColor:'#e9d5ff'}}>בקרוב</span>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-gray-700">Slack</p>
+                    <p className="text-gray-400" style={{fontSize:11}}>שיתוף סיכומים אוטומטי</p>
+                  </div>
+                  <div className="flex items-center justify-center bg-white border border-gray-200 rounded-xl text-xl"
+                    style={{width:40,height:40}}>💬</div>
+                </div>
+              </div>
+
+              {/* Salesforce */}
+              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-200">
+                <span className="text-xs font-bold px-3 py-1 rounded-full border"
+                  style={{background:'#faf5ff',color:'#7c3aed',borderColor:'#e9d5ff'}}>בקרוב</span>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-gray-700">Salesforce CRM</p>
+                    <p className="text-gray-400" style={{fontSize:11}}>סנכרון עסקאות אוטומטי</p>
+                  </div>
+                  <div className="flex items-center justify-center bg-white border border-gray-200 rounded-xl text-xl"
+                    style={{width:40,height:40}}>☁️</div>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Enterprise Security Card ── */}
+            <div className="rounded-2xl overflow-hidden shadow-sm" style={{border:'1.5px solid #6ee7b7'}}>
+              {/* card header */}
+              <div className="flex items-center justify-end gap-2 px-4 py-3" style={{background:PRIMARY}}>
+                <span className="text-white font-black text-sm">אבטחת Enterprise</span>
+                <Shield size={17} cls="text-emerald-400" />
+              </div>
+              {/* card body */}
+              <div className="p-4 space-y-2" style={{background:'#f0fdf4'}}>
+                {[
+                  ['🔒','סטטוס אבטחה',          'מאובטח ברמת Enterprise',              '#065f46'],
+                  ['🔐','הצפנת נתונים',          'במנוחה ובסירקולציה (AES-256)',         '#065f46'],
+                  ['🛡️','מדיניות שמירת נתונים', 'Zero Data Retention Active',           '#065f46'],
+                  ['✅','תאימות רגולטורית',      'SOC 2 Type II  •  ISO 27001  •  GDPR','#1e40af'],
+                ].map(([ic,lbl,val,col],i) => (
+                  <div key={i} className="flex items-center justify-between bg-white rounded-xl border px-3 py-2.5"
+                    style={{borderColor:'#a7f3d0'}}>
+                    <span className="font-bold" style={{fontSize:11,color:col}}>{val}</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-gray-400 text-right" style={{fontSize:11}}>{lbl}</span>
+                      <span style={{fontSize:16}}>{ic}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* ── Notification toggles ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+              <p className="text-gray-700 font-bold text-sm text-right mb-3">התראות</p>
+              {['סיכום מוכן לאחר פגישה','תזכורת משימות לביצוע','פגישות קרובות בלו"ז'].map((lbl,i) => (
+                <div key={i}
+                  className="flex items-center justify-between py-2.5 border-b border-gray-50"
+                  style={{borderBottom: i<2 ? '1px solid #f9fafb' : 'none'}}>
+                  {/* iOS-style toggle */}
+                  <button
+                    onClick={() => setNotifs(ns => ns.map((v,j) => j===i ? !v : v))}
+                    className="relative rounded-full transition-colors duration-200 flex-shrink-0"
+                    style={{width:40,height:22,background: notifs[i] ? ACCENT : '#d1d5db'}}>
+                    <div className="absolute top-[3px] w-4 h-4 bg-white rounded-full shadow transition-all duration-200"
+                      style={{left: notifs[i] ? 20 : 3}} />
+                  </button>
+                  <span className="text-gray-700 text-right" style={{fontSize:13}}>{lbl}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* ── User / account row ── */}
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-2">
+              <div className="flex items-center justify-between">
+                <ChevronLeft size={16} cls="text-gray-300" />
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="text-sm font-bold text-gray-700">חברת טכנולוגיה בע&quot;מ</p>
+                    <p className="font-bold" style={{fontSize:11,color:ACCENT}}>● מנוי Enterprise</p>
+                  </div>
+                  <div className="rounded-full flex items-center justify-center text-white font-black"
+                    style={{width:40,height:40,background:PRIMARY,fontSize:12}}>ח.ב</div>
+                </div>
+              </div>
+            </div>
+
+          </div>{/* end scrollable */}
+        </div>
+      );
+
+      /* ════════════════════════════════════════════════
+         BOTTOM NAV CONFIG  (RTL order: right → left)
+      ════════════════════════════════════════════════ */
+      const NAV = [
+        { label:'הגדרות', Ic: SettingsIco },
+        { label:'ניתוח',  Ic: FileText    },
+        { label:'ראשי',   Ic: Home        },
+      ];
+
+      /* ════════════════════════════════════════════════
+         PHONE SHELL RENDER
+      ════════════════════════════════════════════════ */
+      return (
+        <div className="min-h-screen flex items-center justify-center p-6"
+          style={{background:'linear-gradient(135deg,#1e293b 0%,#0f172a 55%,#162541 100%)'}}>
+
+          {/* ── outer phone body ── */}
+          <div className="relative" style={{width:390,height:844,userSelect:'none'}}>
+
+            {/* titanium chassis */}
+            <div className="absolute inset-0 rounded-[52px]"
+              style={{
+                background:'linear-gradient(160deg,#48484a 0%,#2c2c2e 40%,#1c1c1e 100%)',
+                boxShadow:`
+                  0 70px 140px -20px rgba(0,0,0,.85),
+                  0 0 0 1px rgba(255,255,255,.07),
+                  inset 0 1px 0 rgba(255,255,255,.12),
+                  inset 0 -1px 0 rgba(0,0,0,.3)
+                `
+              }} />
+
+            {/* physical side buttons */}
+            {[
+              {r:true,  top:120, h:24},
+              {r:true,  top:160, h:52},
+              {r:true,  top:222, h:52},
+              {r:false, top:160, h:64},
+            ].map((b,i) => (
+              <div key={i}
+                className={`absolute ${b.r ? '-right-[3px] rounded-l' : '-left-[3px] rounded-r'}`}
+                style={{top:b.top,height:b.h,width:3,background:'#3a3a3c'}} />
+            ))}
+
+            {/* inner screen area */}
+            <div className="absolute overflow-hidden bg-black"
+              style={{inset:3,borderRadius:50}}>
+
+              {/* Dynamic Island notch */}
+              <div className="absolute z-30 flex items-center justify-center gap-2"
+                style={{
+                  top:10, left:'50%', transform:'translateX(-50%)',
+                  width:118, height:34,
+                  background:'#000', borderRadius:18,
+                }}>
+                <div style={{width:68,height:22,background:'#111',borderRadius:11}} />
+                <div style={{width:14,height:14,background:'#222',borderRadius:7}} />
+              </div>
+
+              {/* Status bar */}
+              <div className="absolute top-0 inset-x-0 z-20 flex items-end justify-between px-8 pb-2"
+                style={{height:54}}>
+                {/* left: battery + wifi + signal */}
+                <div className="flex items-center gap-1.5">
+                  {/* battery icon (inline) */}
+                  <div style={{display:'flex',alignItems:'center',gap:1}}>
+                    <div style={{
+                      width:18,height:11,border:'1.5px solid rgba(255,255,255,.6)',
+                      borderRadius:3,padding:'1px 1px 1px 1px',
+                      display:'flex',alignItems:'center'
+                    }}>
+                      <div style={{width:'72%',height:'100%',background:'rgba(255,255,255,.7)',borderRadius:1}} />
+                    </div>
+                    <div style={{width:2,height:6,background:'rgba(255,255,255,.4)',borderRadius:'0 1px 1px 0'}} />
+                  </div>
+                  <Wifi  size={12} cls="text-white" st={{opacity:.7}} />
+                  <Signal size={12} cls="text-white" st={{opacity:.7}} />
+                </div>
+                {/* right: time */}
+                <span style={{color:'rgba(255,255,255,.88)',fontSize:13,fontWeight:600}}>09:41</span>
+              </div>
+
+              {/* ── App Surface ── */}
+              <div className="absolute inset-0 flex flex-col overflow-hidden"
+                style={{paddingTop:54,borderRadius:'0 0 47px 47px',background:'#f8fafc'}}>
+
+                {/* Screen content (full height minus nav) */}
+                <div className="flex-1 overflow-hidden">
+                  {tab === 0 && Dashboard}
+                  {tab === 1 && Analysis}
+                  {tab === 2 && SettingsScreen}
+                </div>
+
+                {/* ── Bottom Navigation Bar ── */}
+                <div className="flex-shrink-0"
+                  style={{
+                    background:'rgba(255,255,255,0.96)',
+                    backdropFilter:'blur(16px)',
+                    borderTop:'1px solid rgba(0,0,0,.07)',
+                  }}>
+                  <nav className="flex" dir="rtl">
+                    {NAV.map(({label,Ic},i) => {
+                      const active = tab === i;
+                      return (
+                        <button key={i} onClick={() => setTab(i)}
+                          className="flex-1 flex flex-col items-center pt-2.5 pb-1 gap-0.5 transition-all">
+                          <Ic size={22} st={{color: active ? PRIMARY : '#9ca3af'}} />
+                          <span className="font-bold" style={{fontSize:11,color: active ? PRIMARY : '#9ca3af'}}>
+                            {label}
+                          </span>
+                          <div className="rounded-full transition-opacity duration-200"
+                            style={{
+                              width:4, height:4,
+                              background: PRIMARY,
+                              opacity: active ? 1 : 0,
+                            }} />
+                        </button>
+                      );
+                    })}
+                  </nav>
+                  {/* iOS home indicator */}
+                  <div className="flex justify-center py-1.5">
+                    <div className="rounded-full bg-gray-300" style={{width:96,height:5}} />
+                  </div>
+                </div>
+
+              </div>{/* end app surface */}
+
+              {/* ── Toast Notification ── */}
+              {toast && (
+                <div className="absolute z-50 flex justify-center pointer-events-none toast-in"
+                  style={{bottom:128,left:20,right:20}} dir="rtl">
+                  <div className="flex items-center gap-2 rounded-2xl px-4 py-3 shadow-2xl max-w-xs"
+                    style={{background:'rgba(17,24,39,.94)',backdropFilter:'blur(8px)'}}>
+                    <Check size={14} cls="text-emerald-400 flex-shrink-0" />
+                    <span className="text-white leading-snug" style={{fontSize:13}}>{toast}</span>
+                  </div>
+                </div>
+              )}
+
+            </div>{/* end inner screen */}
+          </div>{/* end phone body */}
+
+        </div>
+      );
+    }
+
+    /* ── Mount ── */
+    ReactDOM.createRoot(document.getElementById('root')).render(<AIMeetingAssistant />);
+  </script>
+</body>
+</html>
