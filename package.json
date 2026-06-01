@@ -6,7 +6,17 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",
-    "dev": "node --watch src/index.js"
+    "dev": "node --watch src/index.js",
+    "summai": "node scripts/summai-start.mjs",
+    "summai:dev": "node scripts/summai-start.mjs --dev",
+    "summai:share": "node scripts/share-online.mjs",
+    "app": "npm run summai:dev",
+    "app:prod": "node scripts/summai-start.mjs",
+    "app:build": "npm run build --prefix prototype",
+    "app:server": "node src/summai/server.js",
+    "app:client": "npm run dev --prefix prototype",
+    "android:sync": "npm run app:build && npx cap sync --prefix prototype",
+    "android:open": "npx cap open android --prefix prototype"
   },
   "engines": {
     "node": ">=18"
@@ -14,10 +24,17 @@
   "dependencies": {
     "@google/generative-ai": "^0.21.0",
     "@whiskeysockets/baileys": "^6.7.9",
-    "node-sqlite3-wasm": "^0.8.31",
+    "cors": "^2.8.5",
     "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "googleapis": "^144.0.0",
+    "multer": "^1.4.5-lts.1",
+    "node-sqlite3-wasm": "^0.8.31",
     "openai": "^4.77.0",
     "pino": "^9.5.0",
     "qrcode-terminal": "^0.12.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
   }
 }

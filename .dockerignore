@@ -1,0 +1,10 @@
+node_modules
+prototype/node_modules
+prototype/dist
+data
+.env
+config/platform.secrets
+auth_info
+.git
+*.log
+.eav

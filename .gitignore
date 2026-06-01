@@ -1,6 +1,10 @@
 node_modules/
 .env
+.eav
 data/
+config/platform.secrets
+prototype/node_modules/
+prototype/dist/
 auth_info/
 logs/
 *.log
