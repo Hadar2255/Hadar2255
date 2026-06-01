@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SummAI — עוזר פגישות AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    *, *::before, *::after { font-family: 'Heebo', system-ui, sans-serif; box-sizing: border-box; }
+    body { margin: 0; background: linear-gradient(135deg, #e2e8f0 0%, #dbeafe 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    ::-webkit-scrollbar { display: none; }
+    * { scrollbar-width: none; -ms-overflow-style: none; }
+    @keyframes pulse-ring {
+      0%   { transform: scale(1);   opacity: 0.6; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.2; }
+    }
+    @keyframes slide-up {
+      from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+    .ring1 { animation: pulse-ring 1.5s ease-out infinite; }
+    .ring2 { animation: pulse-ring 1.5s ease-out infinite 0.5s; }
+    .blink  { animation: blink 1.1s ease-in-out infinite; }
+    .toast-enter { animation: slide-up 0.25s ease-out forwards; }
+    input, textarea, select { font-family: 'Heebo', system-ui, sans-serif !important; }
+    input:focus, textarea:focus { outline: none; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef, useCallback, memo } = React;
+
+    /* ═══════════════════════════════════════════════════
+       INLINE SVG ICONS  (stroke-based, 24×24 viewBox)
+    ═══════════════════════════════════════════════════ */
+    const Ic = ({ s = 16, c = 'currentColor', w = 2, children, style, className }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={s} height={s} viewBox="0 0 24 24"
+        fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round"
+        style={style} className={className}>
+        {children}
+      </svg>
+    );
+    const IMic    = p => <Ic {...p}><path d="M12 2a3 3 0 0 1 3 3v7a3 3 0 0 1-6 0V5a3 3 0 0 1 3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></Ic>;
+    const IStop   = p => <Ic {...p} w={0}><rect x="4" y="4" width="16" height="16" rx="2" fill="currentColor"/></Ic>;
+    const IUp     = p => <Ic {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></Ic>;
+    const ICal    = p => <Ic {...p}><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></Ic>;
+    const IGear   = p => <Ic {...p}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></Ic>;
+    const IHome   = p => <Ic {...p}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></Ic>;
+    const IShield = p => <Ic {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></Ic>;
+    const ICheck  = p => <Ic {...p}><polyline points="20 6 9 17 4 12"/></Ic>;
+    const ICircChk= p => <Ic {...p}><circle cx="12" cy="12" r="10"/><polyline points="9 12 11 14 15 10"/></Ic>;
+    const ITrash  = p => <Ic {...p}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></Ic>;
+    const IPlus   = p => <Ic {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></Ic>;
+    const ISave   = p => <Ic {...p}><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></Ic>;
+    const IClock  = p => <Ic {...p}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></Ic>;
+    const IUsers  = p => <Ic {...p}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></Ic>;
+    const IX      = p => <Ic {...p}><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></Ic>;
+    const IChevL  = p => <Ic {...p}><polyline points="15 18 9 12 15 6"/></Ic>;
+    const IChevR  = p => <Ic {...p}><polyline points="9 18 15 12 9 6"/></Ic>;
+    const IFile   = p => <Ic {...p}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></Ic>;
+    const IBar    = p => <Ic {...p}><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></Ic>;
+    const ILock   = p => <Ic {...p}><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></Ic>;
+    const ILink   = p => <Ic {...p}><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></Ic>;
+    const IEdit   = p => <Ic {...p}><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4 9.5-9.5z"/></Ic>;
+    const IZap    = p => <Ic {...p}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></Ic>;
+    const IBell   = p => <Ic {...p}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></Ic>;
+    const IWifi   = p => <Ic {...p}><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></Ic>;
+    const IBatt   = p => <Ic {...p}><rect x="2" y="7" width="16" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></Ic>;
+    const ISig    = p => <Ic {...p}><line x1="2" y1="20" x2="2" y2="20" strokeWidth="3"/><line x1="7" y1="15" x2="7" y2="20" strokeWidth="3"/><line x1="12" y1="10" x2="12" y2="20" strokeWidth="3"/><line x1="17" y1="5" x2="17" y2="20" strokeWidth="3"/></Ic>;
+    const IAlert  = p => <Ic {...p}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></Ic>;
+
+    /* ═══════════════════════════════════════════════════
+       SEED DATA
+    ═══════════════════════════════════════════════════ */
+    const MEETINGS = [
+      {
+        id: 1,
+        title: 'ישיבת הנהלה — תקציב Q3',
+        date: '12 יוני 2026',
+        duration: '1:24',
+        participants: 6,
+        summary: 'דיון מעמיק בתקציב הרבעון השלישי לשנת 2026. הוחלט על הקצאת 2.4 מיליון ₪ לפיתוח מוצר חדש, עם הפחתה של 15% בהוצאות התפעוליות. צוות הכספים יכין דוח מפורט לאישור הדירקטוריון עד סוף החודש. זוהה סיכון בגידול עלויות הענן — נדרשת בחינה דחופה של חלופות.',
+        items: [
+          { id: 1, text: 'הכנת דוח תקציב מפורט לרבעון Q3', assignee: 'שירה לוי',  deadline: '20/06/2026', done: false },
+          { id: 2, text: 'בחינת הצעות ספקי ענן חלופיים',      assignee: 'יוסי כהן',  deadline: '25/06/2026', done: false },
+          { id: 3, text: 'עדכון הדירקטוריון בנושא קיצוצים',   assignee: 'דנה מזרחי', deadline: '18/06/2026', done: true  },
+        ],
+        event: { title: 'ישיבת מעקב תקציב — הנהלה', date: '19/06/2026', time: '10:00', attendees: 'שירה לוי, יוסי כהן, דנה מזרחי' },
+      },
+      {
+        id: 2,
+        title: 'סיכום חציון — פרויקט X',
+        date: '8 יוני 2026',
+        duration: '0:52',
+        participants: 4,
+        summary: 'סקירת ביצועי פרויקט X לחציון הראשון של 2026. הפרויקט עומד ב-78% מהיעדים. עיכוב של שלושה שבועות בספריית ה-API זוהה כסיכון עיקרי. הוחלט על הוספת משאב פיתוח נוסף ותיאום מחדש של לוח הזמנים.',
+        items: [
+          { id: 1, text: 'גיוס מפתח React נוסף לצוות',         assignee: 'רוני אברהם', deadline: '30/06/2026', done: false },
+          { id: 2, text: 'עדכון מפת דרכים Q3 עם העיכובים',     assignee: 'מיכל דוד',   deadline: '15/06/2026', done: true  },
+        ],
+        event: { title: 'פגישת פולו-אפ — פרויקט X', date: '22/06/2026', time: '14:30', attendees: 'רוני אברהם, מיכל דוד, גל שפירא' },
+      },
+      {
+        id: 3,
+        title: 'קול לקוח — Enterprise Deal',
+        date: '5 יוני 2026',
+        duration: '0:38',
+        participants: 3,
+        summary: 'שיחת מכירה עם לקוח Enterprise פוטנציאלי מתחום הביטוח. הלקוח מעוניין בפתרון לניהול 500 עובדים. נדרשת הצעת מחיר עם SLA מובטח של 99.9% ותמיכה 24/7. נבקש הדגמה טכנית תוך שבועיים.',
+        items: [
+          { id: 1, text: 'הכנת הצעת מחיר Enterprise מותאמת',  assignee: 'אלון בר', deadline: '14/06/2026', done: false },
+          { id: 2, text: 'תיאום הדגמת מוצר עם CTO הלקוח',    assignee: 'אלון בר', deadline: '17/06/2026', done: false },
+        ],
+        event: { title: 'הדגמת מוצר — Enterprise Client', date: '17/06/2026', time: '11:00', attendees: 'אלון בר, CTO הלקוח, מנהל מכירות' },
+      },
+    ];
+
+    /* ═══════════════════════════════════════════════════
+       TOAST
+    ═══════════════════════════════════════════════════ */
+    function Toast({ msg, ok, show }) {
+      if (!show) return null;
+      return (
+        <div className="toast-enter" style={{
+          position: 'absolute', bottom: '82px', left: '50%',
+          transform: 'translateX(-50%)', zIndex: 99,
+          width: 'calc(100% - 28px)',
+        }}>
+          <div style={{
+            background: ok ? '#10b981' : '#1e293b',
+            color: '#fff', borderRadius: '14px',
+            padding: '10px 14px',
+            display: 'flex', alignItems: 'center', justifyContent: 'flex-end',
+            gap: '8px', boxShadow: '0 8px 30px rgba(0,0,0,0.2)',
+            fontSize: '12px', fontWeight: 600, direction: 'rtl',
+          }}>
+            {ok ? <ICheck s={14}/> : <IAlert s={14}/>}
+            <span style={{flex: 1, textAlign: 'right'}}>{msg}</span>
+          </div>
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SCREEN 1 — DASHBOARD
+    ═══════════════════════════════════════════════════ */
+    function Dashboard({ meetings, isRec, recTime, onToggleRec, onMeetingClick }) {
+      const fmt = s => `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+
+      return (
+        <div style={{ height: '100%', overflowY: 'auto', background: '#f8fafc', display: 'flex', flexDirection: 'column' }}>
+          {/* ── Header ── */}
+          <div style={{ background: '#0F2042', padding: '10px 18px 18px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+              <IBell s={17} c="rgba(255,255,255,0.45)" />
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ color: '#fff', fontWeight: 900, fontSize: '22px', letterSpacing: '3px' }}>SummAI</div>
+                <div style={{ color: '#93c5fd', fontSize: '9px', marginTop: '1px' }}>עוזר פגישות AI</div>
+              </div>
+              <div style={{ width: 32, height: 32, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <span style={{ color: '#fff', fontWeight: 800, fontSize: '13px' }}>א</span>
+              </div>
+            </div>
+            {/* Stats */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+              {[['12','פגישות החודש','#fff'],['47','משימות בוצעו','#34d399'],['8.4h','נחסך בזמן','#fff']].map(([v,l,c]) => (
+                <div key={l} style={{ background: 'rgba(255,255,255,0.1)', borderRadius: '14px', padding: '10px 6px', textAlign: 'center' }}>
+                  <div style={{ color: c, fontWeight: 800, fontSize: '17px' }}>{v}</div>
+                  <div style={{ color: '#bfdbfe', fontSize: '9px', marginTop: '2px' }}>{l}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ flex: 1, padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {/* Record */}
+            <div style={{ background: '#fff', borderRadius: '20px', padding: '20px', boxShadow: '0 1px 8px rgba(0,0,0,0.06)', border: '1px solid #f1f5f9' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                <div style={{ position: 'relative', width: 80, height: 80 }}>
+                  {isRec && <>
+                    <div className="ring1" style={{ position:'absolute', inset:0, borderRadius:'50%', background:'rgba(239,68,68,0.25)' }}/>
+                    <div className="ring2" style={{ position:'absolute', inset:0, borderRadius:'50%', background:'rgba(239,68,68,0.15)' }}/>
+                  </>}
+                  <button
+                    onClick={onToggleRec}
+                    style={{
+                      position: 'absolute', inset: 0, borderRadius: '50%', border: 'none', cursor: 'pointer',
+                      background: isRec ? '#ef4444' : '#0F2042',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      boxShadow: isRec ? '0 6px 24px rgba(239,68,68,0.4)' : '0 6px 24px rgba(15,32,66,0.35)',
+                      transition: 'background 0.25s',
+                    }}
+                  >
+                    {isRec ? <IStop s={26} c="#fff"/> : <IMic s={26} c="#fff"/>}
+                  </button>
+                </div>
+                {isRec
+                  ? <div style={{ textAlign: 'center' }}>
+                      <div style={{ color: '#ef4444', fontWeight: 800, fontSize: '22px', fontVariantNumeric: 'tabular-nums' }}>{fmt(recTime)}</div>
+                      <div className="blink" style={{ color: '#f87171', fontSize: '11px', marginTop: '2px' }}>● מקליט כעת...</div>
+                    </div>
+                  : <div style={{ textAlign: 'center' }}>
+                      <div style={{ color: '#0F2042', fontWeight: 700, fontSize: '14px' }}>התחל הקלטת פגישה</div>
+                      <div style={{ color: '#94a3b8', fontSize: '11px', marginTop: '2px' }}>לחץ לתחילת ההקלטה</div>
+                    </div>
+                }
+              </div>
+            </div>
+
+            {/* Upload */}
+            <button style={{
+              width: '100%', background: '#fff', border: '2px dashed #e2e8f0', borderRadius: '16px',
+              padding: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center',
+              justifyContent: 'center', gap: '8px', color: '#94a3b8', transition: 'border-color 0.2s, color 0.2s',
+            }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor='#0F2042'; e.currentTarget.style.color='#0F2042'; }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor='#e2e8f0'; e.currentTarget.style.color='#94a3b8'; }}
+            >
+              <IUp s={15}/>
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>העלה קובץ שמע</span>
+            </button>
+
+            {/* Recent Meetings */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <button style={{ background:'none', border:'none', cursor:'pointer', color:'#0F2042', fontSize:'12px', fontWeight:600, padding:0 }}>הצג הכל</button>
+                <span style={{ color:'#0F2042', fontWeight:800, fontSize:'13px' }}>פגישות אחרונות</span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {meetings.map(m => (
+                  <button key={m.id} onClick={() => onMeetingClick(m.id)} style={{
+                    width: '100%', background: '#fff', border: '1px solid #f1f5f9', borderRadius: '18px',
+                    padding: '13px 14px', cursor: 'pointer', textAlign: 'right',
+                    boxShadow: '0 1px 6px rgba(0,0,0,0.05)', transition: 'box-shadow 0.2s, border-color 0.2s',
+                  }}
+                    onMouseEnter={e => { e.currentTarget.style.boxShadow='0 4px 16px rgba(15,32,66,0.12)'; e.currentTarget.style.borderColor='rgba(15,32,66,0.2)'; }}
+                    onMouseLeave={e => { e.currentTarget.style.boxShadow='0 1px 6px rgba(0,0,0,0.05)'; e.currentTarget.style.borderColor='#f1f5f9'; }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ background:'#d1fae5', color:'#065f46', fontSize:'9px', fontWeight:700, padding:'2px 8px', borderRadius:'20px' }}>מעובד</span>
+                        <IChevL s={11} c="#cbd5e1"/>
+                      </div>
+                      <div style={{ flex: 1, marginRight: '6px' }}>
+                        <div style={{ color:'#0F2042', fontWeight:700, fontSize:'13px', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{m.title}</div>
+                        <div style={{ display:'flex', justifyContent:'flex-end', gap:'12px', marginTop:'5px' }}>
+                          <span style={{ color:'#94a3b8', fontSize:'10px', display:'flex', alignItems:'center', gap:'3px' }}><IUsers s={10}/>{m.participants}</span>
+                          <span style={{ color:'#94a3b8', fontSize:'10px', display:'flex', alignItems:'center', gap:'3px' }}><IClock s={10}/>{m.duration}</span>
+                          <span style={{ color:'#94a3b8', fontSize:'10px' }}>{m.date}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SCREEN 2 — MEETING ANALYSIS
+    ═══════════════════════════════════════════════════ */
+    function Analysis({ meeting, onBack, onUpdateSummary, onSaveSummary, onUpdateItem, onDeleteItem, onAddItem, onUpdateEvent, onConfirmEvent }) {
+      return (
+        <div style={{ height: '100%', overflowY: 'auto', background: '#f8fafc', display: 'flex', flexDirection: 'column' }}>
+          {/* Header */}
+          <div style={{ background: '#0F2042', padding: '10px 16px 16px', flexShrink: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <button onClick={onBack} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'rgba(255,255,255,0.55)', padding: '4px' }}>
+                <IChevR s={20}/>
+              </button>
+              <div style={{ textAlign: 'center', flex: 1, padding: '0 8px' }}>
+                <div style={{ color: '#fff', fontWeight: 700, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{meeting.title}</div>
+                <div style={{ color: '#93c5fd', fontSize: '10px', marginTop: '2px' }}>{meeting.date} · {meeting.duration} · {meeting.participants} משתתפים</div>
+              </div>
+              <div style={{ width: 28 }}/>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, padding: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+
+            {/* A — Executive Summary */}
+            <div style={card}>
+              <SectionHeader icon={<IFile s={15} c="#0F2042"/>} title="סיכום מנהלים"/>
+              <textarea
+                value={meeting.summary}
+                onChange={e => onUpdateSummary(e.target.value)}
+                dir="rtl"
+                placeholder="תיאור סיכום הפגישה..."
+                style={{
+                  width: '100%', minHeight: '90px', resize: 'none', border: '1px solid #e2e8f0',
+                  borderRadius: '12px', padding: '10px 12px', fontSize: '12px', lineHeight: '1.7',
+                  color: '#334155', background: '#f8fafc', fontWeight: 400, textAlign: 'right',
+                  transition: 'border-color 0.2s',
+                }}
+                onFocus={e => e.target.style.borderColor = '#0F2042'}
+                onBlur={e => e.target.style.borderColor = '#e2e8f0'}
+              />
+              <button onClick={onSaveSummary} style={{...primaryBtn, marginTop: '10px', width: '100%', gap: '7px'}}>
+                <ISave s={14}/> שמור סיכום
+              </button>
+            </div>
+
+            {/* B — Action Items */}
+            <div style={card}>
+              <SectionHeader icon={<ICircChk s={15} c="#10b981"/>} title="משימות לביצוע"/>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {meeting.items.map(item => (
+                  <div key={item.id} style={{
+                    border: '1px solid #e2e8f0', borderRadius: '14px', padding: '11px 12px',
+                    background: item.done ? '#f8fafc' : '#fff', transition: 'background 0.2s',
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: '9px' }}>
+                      {/* Checkbox */}
+                      <button
+                        onClick={() => onUpdateItem(item.id, 'done', !item.done)}
+                        style={{
+                          width: 20, height: 20, borderRadius: '50%', border: `2px solid ${item.done ? '#10b981' : '#cbd5e1'}`,
+                          background: item.done ? '#10b981' : 'transparent', cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          flexShrink: 0, marginTop: '1px', transition: 'background 0.2s, border-color 0.2s',
+                        }}
+                      >
+                        {item.done && <ICheck s={11} c="#fff"/>}
+                      </button>
+
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                        <input
+                          value={item.text}
+                          onChange={e => onUpdateItem(item.id, 'text', e.target.value)}
+                          dir="rtl"
+                          placeholder="תיאור המשימה"
+                          style={{
+                            width: '100%', border: 'none', borderBottom: '1px solid transparent', background: 'transparent',
+                            fontSize: '12px', fontWeight: 600, color: item.done ? '#94a3b8' : '#0f172a',
+                            textDecoration: item.done ? 'line-through' : 'none', textAlign: 'right', padding: '0 0 3px',
+                          }}
+                          onFocus={e => e.target.style.borderBottomColor = '#94a3b8'}
+                          onBlur={e => e.target.style.borderBottomColor = 'transparent'}
+                        />
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <input
+                            value={item.deadline}
+                            onChange={e => onUpdateItem(item.id, 'deadline', e.target.value)}
+                            placeholder="DD/MM/YYYY"
+                            style={{ flex: 1, fontSize: '10px', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '4px 7px', textAlign: 'center', color: '#64748b', background: '#f8fafc' }}
+                          />
+                          <input
+                            value={item.assignee}
+                            onChange={e => onUpdateItem(item.id, 'assignee', e.target.value)}
+                            placeholder="מבצע"
+                            dir="rtl"
+                            style={{ flex: 1, fontSize: '10px', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '4px 7px', textAlign: 'right', color: '#64748b', background: '#f8fafc' }}
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => onDeleteItem(item.id)}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#cbd5e1', padding: '2px', flexShrink: 0, transition: 'color 0.2s' }}
+                        onMouseEnter={e => e.currentTarget.style.color = '#f87171'}
+                        onMouseLeave={e => e.currentTarget.style.color = '#cbd5e1'}
+                      >
+                        <ITrash s={14}/>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button onClick={onAddItem} style={{
+                width: '100%', marginTop: '10px', border: '2px dashed #6ee7b7',
+                borderRadius: '12px', padding: '10px', background: 'transparent', cursor: 'pointer',
+                color: '#059669', fontSize: '12px', fontWeight: 700,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
+              }}
+                onMouseEnter={e => e.currentTarget.style.background = '#f0fdf4'}
+                onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
+              >
+                <IPlus s={14}/> הוסף משימה חדשה
+              </button>
+            </div>
+
+            {/* C — Calendar Event */}
+            <div style={card}>
+              <SectionHeader icon={<ICal s={15} c="#0F2042"/>} title='פגישה מוצעת ללו"ז'/>
+              <div style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '14px', padding: '12px', marginBottom: '12px' }}>
+
+                {/* Title */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px', marginBottom: '9px' }}>
+                  <IEdit s={12} c="#60a5fa"/>
+                  <input
+                    value={meeting.event.title}
+                    onChange={e => onUpdateEvent('title', e.target.value)}
+                    dir="rtl"
+                    placeholder="כותרת הפגישה"
+                    style={{
+                      flex: 1, background: 'transparent', border: 'none', borderBottom: '1px solid #bfdbfe',
+                      fontSize: '13px', fontWeight: 700, color: '#0F2042', textAlign: 'right', padding: '0 0 3px',
+                    }}
+                    onFocus={e => e.target.style.borderBottomColor = '#0F2042'}
+                    onBlur={e => e.target.style.borderBottomColor = '#bfdbfe'}
+                  />
+                </div>
+
+                {/* Date + Time */}
+                <div style={{ display: 'flex', gap: '7px', marginBottom: '9px', justifyContent: 'flex-end' }}>
+                  <input
+                    value={meeting.event.time}
+                    onChange={e => onUpdateEvent('time', e.target.value)}
+                    placeholder="שעה"
+                    style={{ width: '68px', fontSize: '11px', border: '1px solid #bfdbfe', borderRadius: '9px', padding: '5px 8px', textAlign: 'center', color: '#475569', background: '#fff' }}
+                  />
+                  <input
+                    value={meeting.event.date}
+                    onChange={e => onUpdateEvent('date', e.target.value)}
+                    placeholder="תאריך"
+                    dir="rtl"
+                    style={{ flex: 1, fontSize: '11px', border: '1px solid #bfdbfe', borderRadius: '9px', padding: '5px 8px', textAlign: 'right', color: '#475569', background: '#fff' }}
+                  />
+                </div>
+
+                {/* Attendees */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
+                  <IUsers s={12} c="#60a5fa"/>
+                  <input
+                    value={meeting.event.attendees}
+                    onChange={e => onUpdateEvent('attendees', e.target.value)}
+                    dir="rtl"
+                    placeholder="משתתפים"
+                    style={{ flex: 1, background: '#fff', border: '1px solid #bfdbfe', borderRadius: '9px', fontSize: '11px', color: '#475569', textAlign: 'right', padding: '5px 8px' }}
+                  />
+                </div>
+              </div>
+
+              <button onClick={onConfirmEvent} style={{
+                width: '100%', background: '#10b981', border: 'none', borderRadius: '14px', padding: '13px',
+                cursor: 'pointer', color: '#fff', fontSize: '13px', fontWeight: 800,
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px',
+                boxShadow: '0 4px 18px rgba(16,185,129,0.35)', transition: 'background 0.2s, transform 0.1s',
+              }}
+                onMouseEnter={e => { e.currentTarget.style.background='#059669'; }}
+                onMouseLeave={e => { e.currentTarget.style.background='#10b981'; }}
+                onMouseDown={e => e.currentTarget.style.transform='scale(0.98)'}
+                onMouseUp={e => e.currentTarget.style.transform='scale(1)'}
+              >
+                <ICal s={15}/> ערוך ואשר פגישה ביומן
+              </button>
+            </div>
+
+            <div style={{ height: '6px' }}/>
+          </div>
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SCREEN 3 — SETTINGS & SECURITY
+    ═══════════════════════════════════════════════════ */
+    function SecuritySettings({ googleOn, slackOn, onToggleGoogle, onToggleSlack }) {
+      const [notifs, setNotifs] = useState([true, true, false]);
+      const toggle = i => setNotifs(p => p.map((v,j) => j===i ? !v : v));
+
+      const INTEGRATIONS = [
+        { label:'Google Calendar & Gmail', badge:'G', bg:'#fef2f2', color:'#ef4444', connected: googleOn, onToggle: onToggleGoogle },
+        { label:'Slack',                   badge:'#', bg:'#faf5ff', color:'#8b5cf6', connected: slackOn,  onToggle: onToggleSlack  },
+        { label:'Zoom',                    badge:'Z', bg:'#eff6ff', color:'#3b82f6', connected: false,    onToggle: () => {}       },
+      ];
+      const SEC_ROWS = [
+        { icon:<ICircChk s={15} c="#34d399"/>, title:'סטטוס אבטחה',     sub:'מאובטח ברמת Enterprise', subc:'#34d399' },
+        { icon:<ILock    s={15} c="#93c5fd"/>, title:'הצפנת נתונים',     sub:'במנוחה ובסירקולציה (AES-256)', subc:'#93c5fd' },
+        { icon:<IShield  s={15} c="#34d399"/>, title:'Zero Data Retention', sub:'מדיניות אפס שמירת נתונים — פעיל', subc:'#34d399' },
+        { icon:<IZap     s={15} c="#fbbf24"/>, title:'SOC 2 Type II',    sub:'תעודת תאימות בתוקף עד 12/2026', subc:'#93c5fd' },
+      ];
+      const NOTIF_ITEMS = [
+        { label:'סיכום פגישה מוכן',  sub:'כשה-AI סיים לעבד פגישה' },
+        { label:'תזכורת משימות',     sub:'שעה לפני הדד-ליין'        },
+        { label:'עדכון אינטגרציות', sub:'שגיאות סנכרון ביומן'       },
+      ];
+
+      return (
+        <div style={{ height: '100%', overflowY: 'auto', background: '#f8fafc', display: 'flex', flexDirection: 'column' }}>
+          {/* Header */}
+          <div style={{ background: '#0F2042', padding: '10px 18px 20px' }}>
+            <div style={{ textAlign: 'center', marginBottom: '14px' }}>
+              <div style={{ color: '#fff', fontWeight: 800, fontSize: '15px' }}>הגדרות ואבטחה</div>
+              <div style={{ color: '#93c5fd', fontSize: '10px', marginTop: '2px' }}>ניהול חיבורים ואבטחת מידע</div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', justifyContent: 'flex-end' }}>
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ color: '#fff', fontWeight: 700, fontSize: '14px' }}>אבי רוזנברג</div>
+                <div style={{ color: '#93c5fd', fontSize: '10px' }}>מנהל מוצר בכיר · Enterprise</div>
+              </div>
+              <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <span style={{ color: '#fff', fontWeight: 800, fontSize: '16px' }}>א</span>
+              </div>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, padding: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+
+            {/* Integrations */}
+            <div style={card}>
+              <div style={{ color: '#0F2042', fontWeight: 800, fontSize: '13px', textAlign: 'right', marginBottom: '10px' }}>חיבורים ואינטגרציות</div>
+              {INTEGRATIONS.map((itg, i) => (
+                <div key={itg.label} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', paddingBlock:'11px', borderBottom: i < INTEGRATIONS.length-1 ? '1px solid #f1f5f9' : 'none' }}>
+                  <button onClick={itg.onToggle} style={{
+                    display:'flex', alignItems:'center', gap:'5px', fontSize:'11px', fontWeight:700,
+                    padding:'6px 10px', borderRadius:'9px', cursor:'pointer', flexShrink:0, transition:'background 0.2s',
+                    background: itg.connected ? '#fef2f2' : '#0F2042',
+                    border: itg.connected ? '1px solid #fecaca' : 'none',
+                    color: itg.connected ? '#ef4444' : '#fff',
+                  }}>
+                    {itg.connected ? <><IX s={11}/>נתק</> : <><ILink s={11}/>חבר</>}
+                  </button>
+                  <div style={{ display:'flex', alignItems:'center', gap:'10px' }}>
+                    <div style={{ textAlign:'right' }}>
+                      <div style={{ color:'#1e293b', fontSize:'13px', fontWeight:600 }}>{itg.label}</div>
+                      <div style={{ fontSize:'10px', color: itg.connected ? '#10b981' : '#94a3b8', marginTop:'1px' }}>
+                        {itg.connected ? '✓ מחובר — סנכרון פעיל' : 'לא מחובר'}
+                      </div>
+                    </div>
+                    <div style={{ width:36, height:36, borderRadius:'10px', background: itg.bg, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0 }}>
+                      <span style={{ color: itg.color, fontWeight:800, fontSize:'15px' }}>{itg.badge}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Security Card */}
+            <div style={{ background: 'linear-gradient(135deg, #0F2042 0%, #1e3f7a 100%)', borderRadius: '20px', padding: '18px', boxShadow: '0 8px 32px rgba(15,32,66,0.4)' }}>
+              <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', gap:'10px', marginBottom:'16px' }}>
+                <span style={{ color:'#fff', fontWeight:800, fontSize:'14px' }}>Enterprise Security</span>
+                <div style={{ width:38, height:38, borderRadius:'12px', background:'rgba(52,211,153,0.15)', border:'1px solid rgba(52,211,153,0.3)', display:'flex', alignItems:'center', justifyContent:'center' }}>
+                  <IShield s={18} c="#34d399"/>
+                </div>
+              </div>
+              {SEC_ROWS.map((r, i) => (
+                <div key={r.title}>
+                  <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', gap:'10px', paddingBlock:'9px' }}>
+                    <div style={{ textAlign:'right' }}>
+                      <div style={{ color:'#fff', fontSize:'12px', fontWeight:700 }}>{r.title}</div>
+                      <div style={{ color: r.subc, fontSize:'10px', marginTop:'1px' }}>{r.sub}</div>
+                    </div>
+                    {r.icon}
+                  </div>
+                  {i < SEC_ROWS.length-1 && <div style={{ height:'1px', background:'rgba(255,255,255,0.08)' }}/>}
+                </div>
+              ))}
+              <div style={{ marginTop:'14px', background:'rgba(52,211,153,0.1)', border:'1px solid rgba(52,211,153,0.2)', borderRadius:'12px', padding:'8px 12px', textAlign:'center', color:'#6ee7b7', fontSize:'10px', fontWeight:600 }}>
+                ✓ נתונים מעובדים בשרתי EU בלבד · GDPR תאים · ISO 27001
+              </div>
+            </div>
+
+            {/* Notifications */}
+            <div style={card}>
+              <div style={{ color:'#0F2042', fontWeight:800, fontSize:'13px', textAlign:'right', marginBottom:'10px' }}>העדפות התראות</div>
+              {NOTIF_ITEMS.map((n,i) => (
+                <div key={n.label} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', paddingBlock:'10px', borderBottom: i < NOTIF_ITEMS.length-1 ? '1px solid #f1f5f9' : 'none' }}>
+                  <button onClick={() => toggle(i)} style={{ position:'relative', width:42, height:24, borderRadius:'12px', border:'none', cursor:'pointer', background: notifs[i] ? '#10b981' : '#e2e8f0', transition:'background 0.2s', flexShrink:0, padding:0 }}>
+                    <div style={{ position:'absolute', top:'3px', width:18, height:18, borderRadius:'50%', background:'#fff', boxShadow:'0 1px 4px rgba(0,0,0,0.2)', transition:'transform 0.2s', transform: notifs[i] ? 'translateX(21px)' : 'translateX(3px)' }}/>
+                  </button>
+                  <div style={{ textAlign:'right' }}>
+                    <div style={{ color:'#1e293b', fontSize:'12px', fontWeight:600 }}>{n.label}</div>
+                    <div style={{ color:'#94a3b8', fontSize:'10px', marginTop:'1px' }}>{n.sub}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ height:'6px' }}/>
+          </div>
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       SHARED STYLE CONSTANTS
+    ═══════════════════════════════════════════════════ */
+    const card = {
+      background: '#fff', borderRadius: '20px', padding: '16px',
+      boxShadow: '0 1px 8px rgba(0,0,0,0.06)', border: '1px solid #f1f5f9',
+    };
+    const primaryBtn = {
+      background: '#0F2042', border: 'none', borderRadius: '14px', padding: '11px 16px',
+      cursor: 'pointer', color: '#fff', fontSize: '13px', fontWeight: 700,
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      transition: 'opacity 0.2s, transform 0.1s',
+    };
+
+    function SectionHeader({ icon, title }) {
+      return (
+        <div style={{ display:'flex', alignItems:'center', justifyContent:'flex-end', gap:'7px', marginBottom:'12px' }}>
+          <span style={{ color:'#0F2042', fontWeight:800, fontSize:'13px' }}>{title}</span>
+          {icon}
+        </div>
+      );
+    }
+
+    /* ═══════════════════════════════════════════════════
+       ROOT APP
+    ═══════════════════════════════════════════════════ */
+    function App() {
+      const [tab,       setTab]       = useState(0);
+      const [isRec,     setIsRec]     = useState(false);
+      const [recTime,   setRecTime]   = useState(0);
+      const [selId,     setSelId]     = useState(1);
+      const [meetings,  setMeetings]  = useState(MEETINGS);
+      const [toast,     setToast]     = useState({ show: false, msg: '', ok: true });
+      const [googleOn,  setGoogleOn]  = useState(false);
+      const [slackOn,   setSlackOn]   = useState(false);
+      const timerRef = useRef(null);
+
+      const meeting = meetings.find(m => m.id === selId) || meetings[0];
+
+      useEffect(() => {
+        if (isRec) { timerRef.current = setInterval(() => setRecTime(t => t + 1), 1000); }
+        else { clearInterval(timerRef.current); }
+        return () => clearInterval(timerRef.current);
+      }, [isRec]);
+
+      const showToast = useCallback((msg, ok = true) => {
+        setToast({ show: true, msg, ok });
+        setTimeout(() => setToast(t => ({ ...t, show: false })), 3200);
+      }, []);
+
+      const patchMeeting = useCallback((id, fn) =>
+        setMeetings(prev => prev.map(m => m.id === id ? fn(m) : m)), []);
+
+      // Dashboard handlers
+      const handleToggleRec = useCallback(() => {
+        setIsRec(p => { if (p) { setRecTime(0); showToast('ההקלטה נעצרה ומועברת לעיבוד AI'); } return !p; });
+      }, [showToast]);
+
+      const handleMeetingClick = useCallback(id => { setSelId(id); setTab(1); }, []);
+
+      // Analysis handlers
+      const handleUpdateSummary = useCallback(v => patchMeeting(selId, m => ({ ...m, summary: v })), [selId, patchMeeting]);
+      const handleSaveSummary   = useCallback(() => showToast('הסיכום נשמר בהצלחה!'), [showToast]);
+      const handleUpdateItem    = useCallback((iid, field, val) =>
+        patchMeeting(selId, m => ({ ...m, items: m.items.map(it => it.id===iid ? {...it,[field]:val} : it) })),
+        [selId, patchMeeting]);
+      const handleDeleteItem = useCallback(iid =>
+        patchMeeting(selId, m => ({ ...m, items: m.items.filter(it => it.id !== iid) })),
+        [selId, patchMeeting]);
+      const handleAddItem = useCallback(() =>
+        patchMeeting(selId, m => ({ ...m, items: [...m.items, { id: Date.now(), text:'', assignee:'', deadline:'', done:false }] })),
+        [selId, patchMeeting]);
+      const handleUpdateEvent = useCallback((field, val) =>
+        patchMeeting(selId, m => ({ ...m, event: { ...m.event, [field]: val } })),
+        [selId, patchMeeting]);
+      const handleConfirmEvent = useCallback(() =>
+        showToast('הפגישה נקבעה בהצלחה ב-Google Calendar!'), [showToast]);
+
+      // Settings handlers
+      const handleToggleGoogle = useCallback(() =>
+        setGoogleOn(p => { showToast(p ? 'Google Calendar נותק' : 'Google Calendar חובר בהצלחה!'); return !p; }), [showToast]);
+      const handleToggleSlack  = useCallback(() =>
+        setSlackOn(p => { showToast(p ? 'Slack נותק' : 'Slack חובר בהצלחה!'); return !p; }), [showToast]);
+
+      const TABS = [
+        { icon: IHome, label: 'מרכז פגישות' },
+        { icon: IBar,  label: 'ניתוח פגישה' },
+        { icon: IGear, label: 'הגדרות'       },
+      ];
+
+      return (
+        <div dir="rtl" style={{ fontFamily: "'Heebo', system-ui, sans-serif" }}>
+          {/* ── Phone Shell ── */}
+          <div style={{ position: 'relative', width: '393px' }}>
+            <div style={{
+              background: '#111827', borderRadius: '52px', padding: '11px',
+              boxShadow: '0 40px 100px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.07) inset',
+            }}>
+              {/* Screen */}
+              <div style={{ background: '#fff', borderRadius: '42px', overflow: 'hidden', height: '820px', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+
+                {/* Status Bar */}
+                <div style={{ background: '#0F2042', height: '46px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 28px', flexShrink: 0 }}>
+                  <div style={{ display:'flex', alignItems:'center', gap:'5px', color:'#fff' }}>
+                    <ISig s={14}/><IWifi s={13}/><IBatt s={14}/>
+                  </div>
+                  <div style={{ width: 104, height: 28, background: '#000', borderRadius: '14px' }}/>
+                  <div style={{ color:'#fff', fontSize:'12px', fontWeight:700, fontVariantNumeric:'tabular-nums' }}>09:41</div>
+                </div>
+
+                {/* Content Area */}
+                <div style={{ flex: 1, overflow: 'hidden', position: 'relative' }}>
+                  {tab === 0 && <Dashboard meetings={meetings} isRec={isRec} recTime={recTime} onToggleRec={handleToggleRec} onMeetingClick={handleMeetingClick}/>}
+                  {tab === 1 && <Analysis meeting={meeting} onBack={() => setTab(0)} onUpdateSummary={handleUpdateSummary} onSaveSummary={handleSaveSummary} onUpdateItem={handleUpdateItem} onDeleteItem={handleDeleteItem} onAddItem={handleAddItem} onUpdateEvent={handleUpdateEvent} onConfirmEvent={handleConfirmEvent}/>}
+                  {tab === 2 && <SecuritySettings googleOn={googleOn} slackOn={slackOn} onToggleGoogle={handleToggleGoogle} onToggleSlack={handleToggleSlack}/>}
+                  <Toast msg={toast.msg} ok={toast.ok} show={toast.show}/>
+                </div>
+
+                {/* Bottom Nav */}
+                <div style={{ height: '74px', background: '#fff', borderTop: '1px solid #f1f5f9', display: 'flex', flexShrink: 0 }}>
+                  {TABS.map((t, i) => {
+                    const Icon = t.icon;
+                    const active = tab === i;
+                    return (
+                      <button key={i} onClick={() => setTab(i)} style={{
+                        flex: 1, border: 'none', background: 'none', cursor: 'pointer',
+                        display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '4px',
+                        color: active ? '#0F2042' : '#94a3b8', transition: 'color 0.2s',
+                      }}>
+                        <div style={{
+                          padding: '6px 12px', borderRadius: '12px', transition: 'background 0.2s',
+                          background: active ? 'rgba(15,32,66,0.08)' : 'transparent',
+                        }}>
+                          <Icon s={20}/>
+                        </div>
+                        <span style={{ fontSize: '9px', fontWeight: active ? 800 : 500 }}>{t.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Physical side buttons */}
+            {[['-6px','102px','34px','right'],
+              ['-6px','160px','56px','right'],
+              ['-6px','230px','56px','right'],
+              ['399px','140px','80px','left']].map(([l,t,h,side],i) => (
+              <div key={i} style={{
+                position:'absolute', background:'#374151', borderRadius:'3px',
+                left: side==='right' ? l : undefined,
+                right: side==='left' ? '0' : undefined,
+                top: t, width:'5px', height:h,
+                borderTopLeftRadius: side==='right' ? '3px 3px' : '0',
+                borderBottomLeftRadius: side==='right' ? '3px 3px' : '0',
+                borderTopRightRadius: side==='left' ? '3px 3px' : '0',
+                borderBottomRightRadius: side==='left' ? '3px 3px' : '0',
+              }}/>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+  </script>
+</body>
+</html>
