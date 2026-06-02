@@ -319,7 +319,7 @@ async function init() {
   } catch {
     document.getElementById('lastUpdate').textContent = '📭 אין נתונים עדיין — הרץ את ה-Notebook';
     document.getElementById('summaryCards').innerHTML =
-      '<p class="loading-text">📭 אין נתונים. <a href="https://colab.research.google.com/github/Hadar2255/Hadar2255/blob/main/garmin_gemini.ipynb" target="_blank">הרץ את ה-Notebook</a> כדי ליצור ניתוח ראשון.</p>';
+      '<p class="loading-text">📭 אין נתונים. <a href="https://colab.research.google.com/github/Hadar2255/garmin-gemini/blob/main/garmin_gemini.ipynb" target="_blank">הרץ את ה-Notebook</a> כדי ליצור ניתוח ראשון.</p>';
     document.getElementById('geminiAnalysis').innerHTML =
       '<p class="loading-text">📭 עדיין אין ניתוח. הרץ את ה-Colab Notebook ← תוצאות יופיעו כאן.</p>';
   }

@@ -2,7 +2,7 @@
 
 > **בינה מלאכותית שמנתחת את הריצות שלך ויוצרת תוכנית אימון מותאמת אישית — בעברית**
 
-[![פתח ב-Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Hadar2255/Hadar2255/blob/main/garmin_gemini.ipynb)
+[![פתח ב-Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Hadar2255/garmin-gemini/blob/main/garmin_gemini.ipynb)
 
 ---
 
@@ -41,7 +41,7 @@
 
 ### שלב 3: פתח את ה-Notebook
 
-לחץ כאן: **[![פתח ב-Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Hadar2255/Hadar2255/blob/main/garmin_gemini.ipynb)**
+לחץ כאן: **[![פתח ב-Google Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Hadar2255/garmin-gemini/blob/main/garmin_gemini.ipynb)**
 
 ### שלב 4: מלא את הפרטים
 
@@ -63,7 +63,7 @@ GITHUB_TOKEN    = "ה-Token שקיבלת בשלב 2"
 ### שלב 6: ראה את האתר
 
 לאחר הריצה, הניתוח יופיע באתר האישי שלך:
-**https://hadar2255.github.io/Hadar2255**
+**https://hadar2255.github.io/garmin-gemini**
 
 > ⚠️ בפעם הראשונה — הפעל GitHub Pages:
 > `Settings` → `Pages` → Source: `main branch` → שמור
