@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <title>כרטיסיות — לימוד חכם</title>
+
+  <!-- PWA / iOS -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="כרטיסיות">
+  <link rel="apple-touch-icon" href="./icons/icon-180.png">
+  <link rel="icon" href="./icons/icon-192.png">
+
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+
+  <!-- Update banner -->
+  <div id="update-banner" class="update-banner">עדכון חדש זמין — הקש לרענון</div>
+
+  <!-- App shell -->
+  <div class="app">
+
+    <!-- ====== DECKS ====== -->
+    <section id="screen-decks" class="screen active">
+      <header class="topbar">
+        <h1>החפיסות שלי</h1>
+      </header>
+      <div class="scroll">
+        <div id="decks-list" class="decks-list"></div>
+      </div>
+    </section>
+
+    <!-- ====== STUDY ====== -->
+    <section id="screen-study" class="screen">
+      <header class="topbar">
+        <button class="back-btn" id="study-done-back">‹ חזרה</button>
+        <span id="study-progress" class="progress-pill"></span>
+      </header>
+      <div class="study-active">
+        <div class="scroll study-scroll">
+          <div id="study-card" class="study-card">
+            <div id="study-front" class="card-face front"></div>
+            <div id="study-back" class="card-face back hidden"></div>
+          </div>
+        </div>
+        <div class="study-controls">
+          <button id="study-reveal" class="btn primary big">הצג תשובה</button>
+          <div id="study-ratings" class="ratings hidden">
+            <button class="rating again" data-rating="again">שוב<span class="rating-iv"></span></button>
+            <button class="rating hard" data-rating="hard">קשה<span class="rating-iv"></span></button>
+            <button class="rating good" data-rating="good">טוב<span class="rating-iv"></span></button>
+            <button class="rating easy" data-rating="easy">קל<span class="rating-iv"></span></button>
+          </div>
+        </div>
+      </div>
+      <div id="study-complete" class="study-complete hidden">
+        <div class="complete-emoji">🎉</div>
+        <div id="study-summary"></div>
+        <button class="btn primary" onclick="UI.showScreen('decks')">סיום</button>
+      </div>
+    </section>
+
+    <!-- ====== IMPORT ====== -->
+    <section id="screen-import" class="screen">
+      <header class="topbar"><h1>ייבוא PDF</h1></header>
+      <div class="scroll">
+        <div class="import-intro">
+          <div class="big-emoji">📄</div>
+          <p>בחר קובץ PDF והאפליקציה תיצור עבורך כרטיסיות אוטומטית —
+             הגדרות, כותרות, רשימות והשלמת מילים.</p>
+          <p class="muted">לאחר היצירה תוכל לערוך, למחוק ולאשר כל כרטיס לפני השמירה.
+             הכל קורה במכשיר שלך — ללא אינטרנט וללא שליחת הקובץ לשום מקום.</p>
+          <label class="btn primary big file-btn">
+            בחר קובץ PDF
+            <input type="file" id="pdf-input" accept="application/pdf" hidden>
+          </label>
+        </div>
+        <div id="import-status" class="import-status"></div>
+      </div>
+    </section>
+
+    <!-- ====== REVIEW DRAFTS ====== -->
+    <section id="screen-drafts" class="screen">
+      <header class="topbar">
+        <button class="back-btn" id="drafts-cancel">‹ ביטול</button>
+        <h1>בדיקת כרטיסים</h1>
+        <span id="drafts-count" class="progress-pill"></span>
+      </header>
+      <div class="drafts-toolbar">
+        <select id="drafts-deck-select" class="deck-select"></select>
+        <div class="select-actions">
+          <button class="mini-btn" id="drafts-select-all">בחר הכל</button>
+          <button class="mini-btn" id="drafts-select-none">נקה</button>
+        </div>
+      </div>
+      <div class="scroll">
+        <div id="drafts-list" class="drafts-list"></div>
+      </div>
+      <div class="bottom-bar">
+        <button id="drafts-commit" class="btn primary big">שמור כרטיסים נבחרים</button>
+      </div>
+    </section>
+
+    <!-- ====== STATS ====== -->
+    <section id="screen-stats" class="screen">
+      <header class="topbar"><h1>סטטיסטיקה</h1></header>
+      <div class="scroll">
+        <div id="stats-body" class="stats-body"></div>
+      </div>
+    </section>
+
+    <!-- ====== BACKUP ====== -->
+    <section id="screen-backup" class="screen">
+      <header class="topbar"><h1>גיבוי</h1></header>
+      <div class="scroll">
+        <div class="backup-intro">
+          <p>ייצא את כל החפיסות והכרטיסים לקובץ אחד — לגיבוי או להעברה למכשיר אחר.</p>
+          <button id="export-btn" class="btn primary big">📤 ייצא גיבוי (JSON)</button>
+          <label class="btn ghost big file-btn">
+            📥 ייבא גיבוי
+            <input type="file" id="import-json-input" accept="application/json" hidden>
+          </label>
+          <p class="muted">בייבוא תוכל לבחור בין מיזוג (הוספה לקיים) לבין החלפה מלאה.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====== BOTTOM NAV ====== -->
+    <nav class="bottom-nav">
+      <button class="navbtn active" data-screen="decks"><span class="nav-ico">🗂️</span>חפיסות</button>
+      <button class="navbtn" data-screen="import"><span class="nav-ico">📄</span>ייבוא</button>
+      <button class="navbtn" data-screen="stats"><span class="nav-ico">📊</span>סטטיסטיקה</button>
+      <button class="navbtn" data-screen="backup"><span class="nav-ico">💾</span>גיבוי</button>
+    </nav>
+  </div>
+
+  <!-- Toast + modal -->
+  <div id="toast" class="toast"></div>
+  <div id="modal" class="modal-overlay">
+    <div id="modal-box" class="modal-box"></div>
+  </div>
+
+  <!-- Scripts (order matters: libs before consumers) -->
+  <script src="./vendor/pdf.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/srs.js"></script>
+  <script src="./js/cloze.js"></script>
+  <script src="./js/heuristics.js"></script>
+  <script src="./js/pdf-import.js"></script>
+  <script src="./js/decks.js"></script>
+  <script src="./js/import.js"></script>
+  <script src="./js/review-drafts.js"></script>
+  <script src="./js/study.js"></script>
+  <script src="./js/stats.js"></script>
+  <script src="./js/export.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
